@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="all" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Intent — daily focus planner</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script>
+    // Apply the saved or system theme before the page paints, so dark mode doesn't flash.
+    try {
+      var t = localStorage.getItem("intent-theme") ||
+        (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.documentElement.dataset.theme = t;
+    } catch (e) { /* storage blocked: keep the default light theme */ }
+  </script>
+</head>
+<body>
+  <div class="app">
+    <!-- Mobile top bar (hidden on desktop) -->
+    <header class="topbar">
+      <button id="menu-btn" class="icon-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="sidebar">☰</button>
+      <div class="brand">Intent ☀</div>
+      <div class="date" id="today-label"></div>
+      <button class="ghost small theme-btn" type="button" aria-label="Toggle light and dark mode"></button>
+    </header>
+
+    <div class="overlay" id="overlay"></div>
+
+    <!-- Left navigation (desktop) / slide-out menu (mobile) -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand side-brand">Intent ☀</div>
+      <nav class="nav" aria-label="Main">
+        <button class="nav-item active" type="button" data-page="daily">Daily</button>
+        <button class="nav-item" type="button" data-page="weekly">Weekly</button>
+        <button class="nav-item" type="button" data-page="monthly">Monthly</button>
+        <button class="nav-item" type="button" data-page="yearly">Yearly goals</button>
+      </nav>
+      <div class="side-foot">
+        <p class="hint">Everything stays on this device.</p>
+        <button class="ghost theme-btn" type="button" aria-label="Toggle light and dark mode"></button>
+        <button id="export-btn" class="ghost" type="button">Export data</button>
+      </div>
+    </aside>
+
+    <main class="content">
+      <!-- ============ DAILY ============ -->
+      <section class="page" id="page-daily">
+        <div class="hero">
+          <div class="hero-text">
+            <p class="eyebrow" id="day-label"></p>
+            <h1>a little focus, <em>every day</em></h1>
+            <p class="page-sub">See the whole day, or pick a view to narrow it down.</p>
+          </div>
+          <div class="row">
+            <button id="day-prev" class="ghost" type="button" aria-label="Previous day">‹</button>
+            <button id="day-today" class="ghost" type="button">Today</button>
+            <button id="day-next" class="ghost" type="button" aria-label="Next day">›</button>
+          </div>
+        </div>
+
+        <!-- Modes change which cards are shown -->
+        <nav class="modes" aria-label="Mode">
+          <button class="mode-btn" type="button" data-mode="all" aria-pressed="true">
+            <span class="mode-name">All</span><span class="mode-desc">See everything</span>
+          </button>
+          <button class="mode-btn" type="button" data-mode="plan" aria-pressed="false">
+            <span class="mode-name">Plan</span><span class="mode-desc">Set today up</span>
+          </button>
+          <button class="mode-btn" type="button" data-mode="focus" aria-pressed="false">
+            <span class="mode-name">Focus</span><span class="mode-desc">Work the plan</span>
+          </button>
+          <button class="mode-btn" type="button" data-mode="reflect" aria-pressed="false">
+            <span class="mode-name">Reflect</span><span class="mode-desc">Close the day</span>
+          </button>
+        </nav>
+
+        <div class="stats" id="glance"></div>
+
+        <div class="grid">
+          <section class="card c-intention" data-modes="plan focus reflect">
+            <h2>Today's intention</h2>
+            <p class="hint">One sentence about who you want to be today.</p>
+            <form id="intention-form">
+              <textarea id="intention-input" rows="3" maxlength="160" placeholder="e.g. Move slowly and finish one thing well"></textarea>
+              <button type="submit">Set</button>
+            </form>
+            <p class="intention-display" id="intention-display"></p>
+          </section>
+
+          <section class="card c-gratitude" data-modes="plan focus reflect">
+            <h2>Gratitude</h2>
+            <p class="hint">Things that went well, big or small.</p>
+            <form id="gratitude-form">
+              <input id="gratitude-input" type="text" maxlength="140" placeholder="e.g. A quiet morning coffee" />
+              <button type="submit">Add</button>
+            </form>
+            <ul class="list" id="gratitude-list"></ul>
+          </section>
+
+          <section class="card c-priorities" data-modes="plan focus reflect">
+            <h2>Top 3 for today</h2>
+            <p class="hint">Only three. Add subtasks under each one.</p>
+            <ol class="priorities" id="priorities"></ol>
+          </section>
+
+          <section class="card c-schedule" data-modes="plan focus">
+            <h2>Schedule</h2>
+            <p class="hint">Appointments first. Times are optional, so the day can flow.</p>
+            <form id="appt-form" class="appt-form">
+              <input id="appt-time" type="text" maxlength="12" placeholder="9:30am" aria-label="Time (optional)" />
+              <input id="appt-input" type="text" maxlength="140" placeholder="Appointment or block" aria-label="Appointment" />
+              <button type="submit">Add</button>
+            </form>
+            <ul class="list" id="appt-list"></ul>
+          </section>
+
+          <section class="card c-brain" data-modes="focus plan">
+            <h2>Brain dump</h2>
+            <p class="hint">Get it all out of your head. Sort it later.</p>
+            <textarea id="brain-dump" class="big-textarea" placeholder="Everything swirling around right now…"></textarea>
+          </section>
+
+          <section class="card c-timer timer-card" id="timer-card" data-modes="focus">
+            <h2>Focus blocks</h2>
+            <div class="timer-display" id="timer-display">25:00</div>
+            <div class="timer-mode" id="timer-mode">Focus</div>
+            <div class="row center">
+              <button id="timer-toggle" type="button">Start</button>
+              <button id="timer-reset" type="button" class="ghost">Reset</button>
+              <button id="timer-skip" type="button" class="ghost">Skip</button>
+            </div>
+            <p class="hint">Today: <span id="focus-today">0.0 hrs</span> · <span id="sessions-count">0</span> blocks</p>
+          </section>
+
+          <section class="card c-routines" data-modes="plan reflect">
+            <h2>Routines</h2>
+            <p class="hint">Little habits that make the day feel steady.</p>
+            <form id="routines-form">
+              <input id="routines-input" type="text" maxlength="120" placeholder="e.g. Water, stretch, walk" />
+              <button type="submit">Add</button>
+            </form>
+            <ul class="list" id="routines-list"></ul>
+          </section>
+
+          <section class="card c-chores" data-modes="plan focus">
+            <h2>Chores &amp; life admin</h2>
+            <p class="hint">The errands that never make it onto the to-do list.</p>
+            <form id="chores-form">
+              <input id="chores-input" type="text" maxlength="120" placeholder="e.g. Pay the water bill" />
+              <button type="submit">Add</button>
+            </form>
+            <ul class="list" id="chores-list"></ul>
+          </section>
+
+          <section class="card c-fuel" data-modes="plan reflect">
+            <h2>Fuel &amp; movement</h2>
+            <p class="hint">Gentle check-ins, not a scorecard.</p>
+            <div class="row">
+              <span class="label">Water</span>
+              <button type="button" class="ghost small" id="water-minus" aria-label="Remove a glass">−</button>
+              <span id="water-count">0 / 8 glasses</span>
+              <button type="button" class="ghost small" id="water-plus" aria-label="Add a glass">+</button>
+            </div>
+            <label class="row check-row">
+              <input type="checkbox" class="check" id="moved-check" />
+              <span>I moved my body today</span>
+            </label>
+            <textarea id="meals" class="mid-textarea" placeholder="Breakfast, lunch, dinner, snacks…"></textarea>
+          </section>
+
+          <section class="card c-highlights" data-modes="focus reflect">
+            <h2>Highlights</h2>
+            <p class="hint">The moments that stood out today.</p>
+            <form id="highlights-form">
+              <input id="highlights-input" type="text" maxlength="140" placeholder="e.g. Finished the draft early" />
+              <button type="submit">Add</button>
+            </form>
+            <ul class="list" id="highlights-list"></ul>
+          </section>
+
+          <section class="card c-reflection" data-modes="reflect">
+            <h2>Evening reflection</h2>
+            <p class="hint">Did you live up to today's intention?</p>
+            <div class="choices" id="reflection-choices">
+              <button type="button" data-value="yes">Yes</button>
+              <button type="button" data-value="partly">Partly</button>
+              <button type="button" data-value="no">Not really</button>
+            </div>
+            <textarea id="reflection-note" class="mid-textarea" placeholder="What got in the way? What went well?"></textarea>
+            <button type="button" id="reflection-save">Save reflection</button>
+          </section>
+        </div>
+      </section>
+
+      <!-- ============ WEEKLY ============ -->
+      <section class="page" id="page-weekly" hidden>
+        <div class="page-head">
+          <div>
+            <p class="eyebrow">weekly</p>
+            <h1>the week <em>at a glance</em></h1>
+            <p class="page-sub" id="week-label"></p>
+          </div>
+          <div class="row">
+            <button id="week-prev" class="ghost" type="button" aria-label="Previous week">‹</button>
+            <button id="week-today" class="ghost" type="button">This week</button>
+            <button id="week-next" class="ghost" type="button" aria-label="Next week">›</button>
+          </div>
+        </div>
+        <div id="weekly-body"></div>
+      </section>
+
+      <!-- ============ MONTHLY ============ -->
+      <section class="page" id="page-monthly" hidden>
+        <div class="page-head">
+          <div>
+            <p class="eyebrow">monthly</p>
+            <h1>the month <em>in colour</em></h1>
+            <p class="page-sub" id="month-label"></p>
+          </div>
+          <div class="row">
+            <button id="month-prev" class="ghost" type="button" aria-label="Previous month">‹</button>
+            <button id="month-today" class="ghost" type="button">This month</button>
+            <button id="month-next" class="ghost" type="button" aria-label="Next month">›</button>
+          </div>
+        </div>
+        <div id="monthly-body"></div>
+      </section>
+
+      <!-- ============ YEARLY ============ -->
+      <section class="page" id="page-yearly" hidden>
+        <div class="page-head">
+          <div>
+            <p class="eyebrow">yearly</p>
+            <h1>goals for <em>the year</em></h1>
+            <p class="page-sub" id="year-label"></p>
+          </div>
+          <div class="row">
+            <button id="year-prev" class="ghost" type="button" aria-label="Previous year">‹</button>
+            <button id="year-today" class="ghost" type="button">This year</button>
+            <button id="year-next" class="ghost" type="button" aria-label="Next year">›</button>
+          </div>
+        </div>
+        <div id="yearly-body"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
